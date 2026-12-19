@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, deleteImage as apiDeleteImage, getUploadStatus, uploadImages } from '../lib/api';
 import { MAX_FILES_PER_UPLOAD, POLL_INTERVAL_MS, UPLOAD_QUERY_PARAM } from '../lib/constants';
+import { toHistoryEntry } from '../lib/history';
 import { validateClientFile, type ClientImageKind } from '../lib/validation';
 import type { UploadedImage, UploadStatusResponse } from '../types';
+import type { UploadHistoryController } from './useUploadHistory';
 
 export interface StagedFile {
   id: string;
@@ -36,6 +38,7 @@ export interface ImageUploadController {
   dismissClientError: (id: string) => void;
   startUpload: () => Promise<void>;
   deleteImage: (imageId: string) => Promise<void>;
+  openUpload: (uploadId: string) => void;
   reset: () => void;
   dismissNotice: () => void;
 }
@@ -99,7 +102,8 @@ function removeImageFromResult(result: UploadStatusResponse, imageId: string): U
   return { ...result, counts, groups };
 }
 
-export function useImageUpload(): ImageUploadController {
+export function useImageUpload(history: UploadHistoryController): ImageUploadController {
+  const { upsert: upsertHistoryEntry, remove: removeHistoryEntry } = history;
   const [staged, setStaged] = useState<StagedFile[]>([]);
   const stagedRef = useRef<StagedFile[]>([]);
   const uploadingRef = useRef(false);
@@ -201,6 +205,22 @@ export function useImageUpload(): ImageUploadController {
     setNotice(null);
   }, [updateStaged]);
 
+  const openUpload = useCallback(
+    (nextUploadId: string) => {
+      if (uploadingRef.current || nextUploadId.length === 0) return;
+      stagedRef.current.forEach(revokePreview);
+      updateStaged([]);
+      setClientErrors([]);
+      setUploadError(null);
+      setUploadProgress(null);
+      setNotice(null);
+      setResult(null);
+      writeUploadIdToUrl(nextUploadId);
+      setUploadId(nextUploadId);
+    },
+    [updateStaged],
+  );
+
   const startUpload = useCallback(async () => {
     const files = stagedRef.current.map((item) => item.file);
     if (files.length === 0 || uploadingRef.current) return;
@@ -278,6 +298,7 @@ export function useImageUpload(): ImageUploadController {
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 404) {
+          removeHistoryEntry(uploadId);
           writeUploadIdToUrl(null);
           setUploadId(null);
           setResult(null);
@@ -294,7 +315,12 @@ export function useImageUpload(): ImageUploadController {
       cancelled = true;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [uploadId]);
+  }, [uploadId, removeHistoryEntry]);
+
+  useEffect(() => {
+    if (!result) return;
+    upsertHistoryEntry(toHistoryEntry(result));
+  }, [result, upsertHistoryEntry]);
 
   const isComplete =
     result !== null && result.counts.pending + result.counts.processing === 0;
@@ -317,6 +343,7 @@ export function useImageUpload(): ImageUploadController {
     dismissClientError,
     startUpload,
     deleteImage,
+    openUpload,
     reset,
     dismissNotice,
   };

@@ -44,7 +44,7 @@ Users upload up to 20 photos for AI-avatar training. The API accepts the upload 
 │   └── tests/                # 31 unit tests + fixtures
 └── client/
     └── src/
-        ├── hooks/useImageUpload.ts   # upload, 1.5 s polling, ?upload= sync, delete
+        ├── hooks/useImageUpload.ts, useUploadHistory.ts   # upload, 1.5 s polling, ?upload= sync, delete, localStorage history
         ├── components/               # UploadPanel, SummaryCard, ImageSection, ImageCard, modal…
         └── lib/                      # api client, constants, formatting, client-side validation
 ```
@@ -201,6 +201,7 @@ Vite + React 19 + TypeScript (strict) + Tailwind CSS v4, Inter font, lucide icon
 - **Sections** — summary card with count tiles and a segmented progress bar (emerald accepted / rose rejected / amber pulsing in-progress), then always-visible **Processing**, **Accepted**, and **Rejected** sections (in that order) with empty states and a `0` count.
 - **Image cards** — square preview (lazy-loaded), status check/cross/spinner badge, filename, rejection-code pill, prominent reason box for rejections, compact metrics line (`sharp 151.0 · faces 1 · face 5.7%`), format + size; trash button reveals an inline "Remove this photo?" confirm overlay; delete is applied optimistically (no refetch needed).
 - **Preview modal** — click a previewable image for a full lightbox (portalled, Esc/backdrop close, scroll lock, focus on close button): large image, status/reason, format, dimensions, sharpness, faces, face area, duplicate Δ, perceptual hash, upload time, and a two-step delete action.
+- **Upload history** — every upload the browser polls or starts is saved to `localStorage` (latest 20, newest first) with preview thumbnail, photo count, and accepted/rejected/checking chips. The landing page lists them so any past upload can be reopened (it updates `?upload=` and reloads live status); entries can be removed individually or all at once with an inline confirmation, and missing uploads (404) drop out of history automatically. History is per-browser — clearing it never deletes photos on the server; uploads in other browsers/devices are not listed.
 - **Accessibility/responsiveness** — semantic landmarks, labelled buttons/regions, `aria-live` for upload errors, progressbar roles, visible focus rings, reduced-motion media query, 2→3→4 column card grids; modal stacks on mobile.
 
 Build/typecheck: `cd client && npm run build`.

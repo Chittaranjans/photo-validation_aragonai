@@ -4,9 +4,11 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { ResultsView } from './components/ResultsView';
+import { UploadHistory } from './components/UploadHistory';
 import { UploadPanel } from './components/UploadPanel';
 import { WhatWeCheck } from './components/WhatWeCheck';
 import { findImageInResult, useImageUpload } from './hooks/useImageUpload';
+import { useUploadHistory } from './hooks/useUploadHistory';
 
 function UploadingPlaceholder() {
   return (
@@ -21,8 +23,9 @@ function UploadingPlaceholder() {
 }
 
 export default function App() {
-  const upload = useImageUpload();
-  const { deleteImage } = upload;
+  const history = useUploadHistory();
+  const upload = useImageUpload(history);
+  const { deleteImage, openUpload } = upload;
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
   const selectedImage = useMemo(
@@ -32,6 +35,14 @@ export default function App() {
 
   const handleOpenImage = useCallback((imageId: string) => setSelectedImageId(imageId), []);
   const handleClosePreview = useCallback(() => setSelectedImageId(null), []);
+  const handleOpenHistory = useCallback(
+    (uploadId: string) => {
+      setSelectedImageId(null);
+      openUpload(uploadId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [openUpload],
+  );
   const handleDeleteFromPreview = useCallback(
     (imageId: string) => {
       setSelectedImageId(null);
@@ -80,7 +91,10 @@ export default function App() {
           ) : upload.phase === 'uploading' ? (
             <UploadingPlaceholder />
           ) : (
-            <WhatWeCheck />
+            <div className="space-y-10">
+              <UploadHistory history={history} onOpen={handleOpenHistory} />
+              <WhatWeCheck />
+            </div>
           )}
         </div>
       </main>
