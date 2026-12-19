@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ImageStatus {
+  PENDING
+  PROCESSING
+  ACCEPTED
+  REJECTED
+}
+
+model Upload {
+  id        String   @id
+  createdAt DateTime @default(now())
+  images    Image[]
+}
+
+model Image {
+  id              String      @id
+  uploadId        String
+  upload          Upload      @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  originalName    String
+  storageKey      String
+  url             String
+  mimeType        String
+  fileSize        Int
+  width           Int?
+  height          Int?
+  status          ImageStatus @default(PENDING)
+  rejectionCode   String?
+  rejectionReason String?
+  perceptualHash  String?
+  metadata        Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([uploadId, status])
+  @@index([perceptualHash])
+  @@index([createdAt])
+}
